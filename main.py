@@ -1,34 +1,29 @@
-# rmh r3 — review gate, generator + filter style
 import json
 import os
-from pathlib import Path
+import pathlib
 
-TOP = 200
+HERE = pathlib.Path(__file__).resolve().parent
+SOURCE = HERE / "entry.txt"
+LIMIT = 200
 FLOOR = 1
+TAG = "rmh-review-1128-r3"
 
 
-def review_lines():
-    base = Path(__file__).resolve().parent
-    yield (base / "entry.txt").read_text(encoding="utf-8").strip()
-
-
-def stars(review):
-    span = FLOOR <= len(review) <= TOP
-    return {"head": review[:48], "length": len(review), "publishable": span}
-
-
-def persist(review):
-    outbox = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-    outbox.mkdir(parents=True, exist_ok=True)
-    (outbox / "entry.txt").write_text(review, encoding="utf-8")
-
-
-def main():
-    for r in review_lines():
-        persist(r)
-        print(json.dumps(stars(r)))
-        break
+def stage():
+    raw = SOURCE.read_bytes().decode("utf-8")
+    line = raw.rstrip("\n")
+    size = len(line)
+    if line != line.strip():
+        print(json.dumps({"note": "edge whitespace present", "tag": TAG}))
+    if size < FLOOR:
+        raise SystemExit("refused: empty entry")
+    if size > LIMIT:
+        raise SystemExit("refused: entry beyond limit")
+    spot = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    spot.mkdir(parents=True, exist_ok=True)
+    (spot / "entry.txt").write_bytes(line.encode("utf-8"))
+    return {"verdict": "staged", "size": size, "tag": TAG, "at": str(spot)}
 
 
 if __name__ == "__main__":
-    main()
+    print(json.dumps(stage()))
