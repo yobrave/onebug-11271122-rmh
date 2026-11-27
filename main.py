@@ -1,15 +1,34 @@
+# rmh r3 — review gate, generator + filter style
 import json
 import os
+from pathlib import Path
 
-def run():
-    home = os.path.dirname(os.path.abspath(__file__))
-    box = os.environ.get("MAKEFUN_OUTPUT_DIR") or "out"
-    os.makedirs(box, exist_ok=True)
-    with open(os.path.join(home, "entry.txt"), encoding="utf-8") as fh:
-        text = fh.read()
-    with open(os.path.join(box, "entry.txt"), "w", encoding="utf-8", newline="") as fh:
-        fh.write(text)
-    # selftest gate looks for the stamp key in stdout
-    print(json.dumps({"fed": len(text.strip()), "stamp": "rmh-" + os.urandom(4).hex()}))
+TOP = 200
+FLOOR = 1
 
-run()
+
+def review_lines():
+    base = Path(__file__).resolve().parent
+    yield (base / "entry.txt").read_text(encoding="utf-8").strip()
+
+
+def stars(review):
+    span = FLOOR <= len(review) <= TOP
+    return {"head": review[:48], "length": len(review), "publishable": span}
+
+
+def persist(review):
+    outbox = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    outbox.mkdir(parents=True, exist_ok=True)
+    (outbox / "entry.txt").write_text(review, encoding="utf-8")
+
+
+def main():
+    for r in review_lines():
+        persist(r)
+        print(json.dumps(stars(r)))
+        break
+
+
+if __name__ == "__main__":
+    main()
